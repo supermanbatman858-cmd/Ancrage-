@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>ANCRAGE — Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#FAF8F7; --surface:#FFFFFF; --surface-2:#FFF9FA;
+    --ink:#1C1A1E; --ink-soft:#726B72; --ink-faint:#A69DA3;
+    --primary:#E11D48; --primary-deep:#9F1239; --primary-soft:#FFE3E9; --primary-soft-2:#FFF0F3;
+    --border:#EFE6E9; --border-strong:#E7D5DB;
+    --shadow: 0 2px 10px rgba(28,26,30,0.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow:hidden;}
+  .display{font-family:'Bebas Neue',system-ui,sans-serif; letter-spacing:0.02em;}
+
+  #root{display:flex; flex-direction:column; height:100vh; width:100vw;}
+
+  /* ---------- Frise semaines ---------- */
+  #friseBar{flex:0 0 auto; background:var(--ink); padding:8px 18px; display:flex; align-items:center; gap:14px; overflow-x:auto;}
+  #friseBar .friseLbl{color:#8f8890; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; flex:0 0 auto;}
+  .friseTrack{display:flex; align-items:center; gap:6px;}
+  .friseWeek{
+    flex:0 0 auto; width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,0.08);
+    color:#D8D2D5; display:flex; align-items:center; justify-content:center; font-family:'Bebas Neue'; font-size:16px;
+    cursor:pointer; position:relative; border:2px solid transparent;
+  }
+  .friseWeek .dtag{position:absolute; bottom:-14px; left:50%; transform:translateX(-50%); font-size:7px; color:var(--primary); font-weight:800; letter-spacing:0.05em; white-space:nowrap;}
+  .friseWeek.active{background:var(--primary); color:#fff;}
+  .friseWeek.deload{border-color:rgba(225,29,72,0.5);}
+  .friseLine{flex:0 0 14px; height:2px; background:rgba(255,255,255,0.15);}
+
+  /* ---------- Layout ---------- */
+  #app{flex:1; display:flex; overflow:hidden;}
+  nav#sidebar{width:112px; flex:0 0 112px; background:var(--ink); color:#fff; display:flex; flex-direction:column; padding:16px 0; overflow-y:auto;}
+  .brand{font-size:19px; text-align:center; letter-spacing:0.08em; color:var(--primary); margin-bottom:18px; padding:0 6px;}
+  .navlist{display:flex; flex-direction:column; gap:4px; padding:0 10px;}
+  .navlist button{display:flex; flex-direction:column; align-items:flex-start; background:transparent; border:none; color:#D8D2D5; cursor:pointer; padding:10px 10px; border-radius:10px; text-align:left; font-family:'Inter';}
+  .navlist button .num{font-family:'Bebas Neue'; font-size:20px; color:#fff; line-height:1;}
+  .navlist button .sub{font-size:9px; letter-spacing:0.05em; text-transform:uppercase; color:#9C949A; margin-top:2px;}
+  .navlist button.active{background:var(--primary);}
+  .navlist button.active .num, .navlist button.active .sub{color:#fff;}
+
+  main#content{flex:1; overflow-y:auto; padding:20px 28px 60px 28px;}
+  .page-head{display:flex; align-items:baseline; justify-content:space-between; gap:14px; margin-bottom:14px; flex-wrap:wrap;}
+  .page-title{font-family:'Bebas Neue'; font-size:32px; letter-spacing:0.02em; color:var(--primary-deep);}
+  .page-title .accent{color:var(--primary);}
+
+  .timer-box{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .doneDate{font-size:11px; font-weight:700; color:var(--primary-deep); background:var(--primary-soft); padding:6px 12px; border-radius:9px; white-space:nowrap;}
+  .smallTimerBtn{background:none; border:1px solid var(--border-strong); color:var(--ink-faint); font-size:10px; padding:6px 10px; border-radius:8px; cursor:pointer; font-family:'Inter'; white-space:nowrap;}
+  .timer-display{font-family:'Bebas Neue'; font-size:21px; background:var(--surface); border:1.5px solid var(--border-strong); border-radius:10px; padding:5px 13px; min-width:82px; text-align:center;}
+  .btn{border:none; cursor:pointer; font-family:'Inter'; font-weight:700; font-size:12px; letter-spacing:0.03em; border-radius:10px; padding:9px 15px; text-transform:uppercase;}
+  .btn-primary{background:var(--primary); color:#fff;}
+  .btn-primary:disabled{background:#C9C2C6; cursor:default;}
+  .btn-ghost{background:var(--surface); color:var(--ink); border:1.5px solid var(--border-strong);}
+
+  /* Warmup */
+  .warmup{background:var(--ink); color:#fff; border-radius:16px; margin-bottom:16px; overflow:hidden;}
+  .warmup-head{display:flex; align-items:center; justify-content:space-between; padding:12px 18px; cursor:pointer;}
+  .warmup-head .t{display:flex; align-items:center; gap:10px;}
+  .warmup-head .tag{background:var(--primary); font-size:10px; text-transform:uppercase; letter-spacing:0.08em; padding:3px 8px; border-radius:6px; font-weight:700;}
+  .warmup-head .ttl{font-family:'Bebas Neue'; font-size:17px; letter-spacing:0.03em;}
+  .warmup-head .chev{transition:transform .2s ease; color:#C9C2C6;}
+  .warmup.open .chev{transform:rotate(180deg);}
+  .warmup-body{max-height:0; overflow:hidden; transition:max-height .25s ease;}
+  .warmup.open .warmup-body{max-height:400px;}
+  .warmup-list{padding:0 18px 14px 18px; display:flex; flex-direction:column; gap:7px;}
+  .warmup-item{display:flex; gap:9px; font-size:13px; color:#EDE9EB; align-items:flex-start;}
+  .warmup-item .dot{color:var(--primary); font-size:15px; line-height:1.1;}
+
+  /* Exercise cards */
+  .exlist{display:flex; flex-direction:column; gap:12px;}
+  .exCard{background:var(--surface); border:1.5px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden;}
+  .exHead{padding:12px 16px 8px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+  .exHead-left{display:flex; flex-direction:column; gap:3px;}
+  .exName{font-family:'Bebas Neue'; font-size:19px; letter-spacing:0.02em; display:flex; align-items:center; gap:8px;}
+  .uni-tag{font-size:9px; background:var(--primary-soft); color:var(--primary-deep); padding:2px 6px; border-radius:5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; font-family:'Inter';}
+  .meta-line{font-size:11px; color:var(--ink-soft); display:flex; gap:10px; flex-wrap:wrap;}
+  .meta-line b{color:var(--ink);}
+  .setsrepbadge{background:var(--primary-soft-2); border:1px solid var(--border-strong); border-radius:9px; padding:5px 11px; font-size:12px; font-weight:700; color:var(--primary-deep); white-space:nowrap;}
+
+  .toggleRow{margin:0 16px 8px 16px; display:flex; gap:8px;}
+  .toggleBtn{background:var(--surface-2); border:1.5px solid var(--border-strong); color:var(--primary-deep); font-size:11px; font-weight:700; cursor:pointer; padding:7px 12px; border-radius:9px; display:flex; align-items:center; gap:5px;}
+  .toggleBtn .chev{transition:transform .2s ease; font-size:9px;}
+  .toggleBtn.open{background:var(--primary); color:#fff; border-color:var(--primary);}
+  .toggleBtn.open .chev{transform:rotate(180deg);}
+  .panelBox{max-height:0; overflow:hidden; transition:max-height .25s ease; margin:0 16px;}
+  .panelBox.open{max-height:900px; margin-bottom:10px;}
+
+  .tempoModern{display:flex; background:var(--surface-2); border:1px solid var(--border-strong); border-radius:12px; overflow:hidden;}
+  .tempoSeg{flex:1; text-align:center; padding:10px 4px; position:relative;}
+  .tempoSeg:not(:last-child)::after{content:''; position:absolute; right:0; top:22%; bottom:22%; width:1px; background:var(--border-strong);}
+  .tempoSeg .ticon{font-size:15px; color:var(--primary); display:block; margin-bottom:2px;}
+  .tempoSeg .tnum{font-family:'Bebas Neue'; font-size:26px; color:var(--primary-deep); line-height:1; display:block;}
+  .tempoSeg .tnum.zero{color:var(--ink-faint);}
+  .tempoSeg .tlbl{font-size:8px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-soft); margin-top:4px; display:block;}
+
+  .execBlock{font-size:12px; color:var(--ink-soft); line-height:1.6; margin-bottom:8px;}
+  .execBlock b{color:var(--ink);}
+  .tipsBlock{font-size:12.5px; color:var(--ink); line-height:1.65; background:var(--primary-soft-2); border-left:3px solid var(--primary); border-radius:8px; padding:10px 12px;}
+  .tipsBlock .lbl{font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:var(--primary-deep); font-weight:800; display:block; margin-bottom:4px;}
+
+  /* Series area - always visible */
+  .seriesArea{padding:2px 16px 14px 16px;}
+  .histLine{display:flex; gap:5px; padding-left:26px; margin:4px 0 2px 0; flex-wrap:wrap;}
+  .histChip{font-size:9.5px; color:var(--primary-deep); font-weight:700; background:var(--primary-soft); border:1px solid var(--border-strong); border-radius:5px; padding:1px 7px; white-space:nowrap;}
+  .serieRow{display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px dashed var(--border);}
+  .serieRow:last-child{border-bottom:none;}
+  .serieNum{font-family:'Bebas Neue'; font-size:15px; color:var(--ink-faint); width:20px; flex:0 0 20px;}
+  .dataBlock{display:flex; align-items:center; gap:2px; background:var(--surface-2); border:1px solid var(--border-strong); border-radius:10px; padding:5px 8px; flex:0 0 auto;}
+  .dataBlock .stepBtn{width:24px; height:24px; border-radius:5px; border:1px solid var(--border-strong); background:#fff; font-size:12px; cursor:pointer; line-height:1; color:var(--ink);}
+  .dataBlock .weightVal{width:66px; text-align:center; border:none; background:transparent; font-weight:800; font-size:15px; font-family:'Inter';}
+  .dataBlock .unit{font-size:9px; color:var(--ink-faint); margin-right:2px;}
+  .dataBlock .sep{width:1px; height:15px; background:var(--border-strong); margin:0 4px;}
+  .dataBlock .repsVal{width:35px; text-align:center; border:none; background:transparent; font-weight:800; font-size:15px; font-family:'Inter';}
+  .dataBlock .repsUnit{font-size:9px; color:var(--ink-faint); margin-left:1px;}
+  .sideLbl{font-size:9px; font-weight:800; color:var(--primary-deep); background:var(--primary-soft); border-radius:5px; width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex:0 0 16px;}
+  .pushBlock{display:flex; align-items:center; gap:4px; background:var(--surface-2); border:1px solid var(--border-strong); border-radius:9px; padding:3px 7px;}
+  .pushBlock .plbl{font-size:8.5px; color:var(--ink-faint); text-transform:uppercase;}
+  .pushBlock input{width:34px; text-align:center; border:none; background:transparent; font-weight:700; font-size:12px; font-family:'Inter';}
+  .noteDiscrete{flex:1 1 160px; min-width:120px;}
+  .noteDiscrete textarea{width:100%; border:none; border-bottom:1px dashed var(--border-strong); background:transparent; font-size:12.5px; color:var(--ink-soft); padding:3px 2px; font-family:'Inter'; resize:none; overflow:hidden; line-height:1.35; white-space:pre-wrap; word-break:break-word; display:block;}
+  .noteDiscrete textarea::placeholder{color:var(--ink-faint); opacity:0.6;}
+  .chkGroup{display:flex; gap:6px; margin-left:auto; flex:0 0 auto;}
+  .chk{width:24px; height:24px; border-radius:7px; border:2px solid var(--border-strong); cursor:pointer; display:flex; align-items:center; justify-content:center; background:#fff; flex:0 0 24px; font-weight:900; font-size:13px;}
+  .chk.done{background:var(--primary); border-color:var(--primary); color:#fff;}
+
+  .exFoot{padding:8px 16px 14px 16px;}
+  .exNoteRow{display:flex; align-items:center; gap:8px;}
+  .exNoteRow span{font-size:9.5px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:0.05em; flex:0 0 auto;}
+  .exNoteRow textarea{flex:1; border:none; border-bottom:1px dashed var(--border-strong); background:transparent; font-size:12.5px; font-family:'Inter'; color:var(--ink-soft); resize:none; overflow:hidden; line-height:1.35; white-space:pre-wrap; word-break:break-word; padding:3px 2px;}
+
+  /* Optional session bubbles */
+  .blockSection{margin-bottom:20px;}
+  .blockTitle{font-family:'Bebas Neue'; font-size:18px; margin-bottom:3px; display:flex; align-items:center; gap:8px; color:var(--primary-deep);}
+  .blockDur{font-size:11px; color:var(--ink-soft); font-weight:600;}
+  .bubbleGrid{display:flex; flex-wrap:wrap; gap:10px;}
+  .bubble{background:var(--surface); border:2px solid var(--border-strong); border-radius:14px; padding:10px 14px; min-width:150px; cursor:pointer; transition:background .15s ease, border-color .15s ease, color .15s ease; display:flex; flex-direction:column; gap:4px;}
+  .bubble .bname{font-size:13px; font-weight:700;}
+  .bubble .bsub{font-size:10.5px; color:var(--ink-soft);}
+  .bubble.done{background:var(--primary); border-color:var(--primary); color:#fff;}
+  .bubble.done .bsub{color:#FFD9E1;}
+  .bubble-arrow{align-self:flex-end; background:none; border:none; padding:8px; margin:-8px -6px -6px 0; cursor:pointer; color:var(--ink-faint); display:flex; align-items:center; justify-content:center; border-radius:50%; transition:background .15s ease, color .15s ease, transform .2s ease;}
+  .bubble-arrow svg{width:12px; height:12px; display:block; transition:transform .2s ease;}
+  .bubble-arrow:active{background:rgba(225,29,72,0.12);}
+  .bubble.open .bubble-arrow svg{transform:rotate(180deg);}
+  .bubble.done .bubble-arrow{color:#fff;}
+  .bubble.done .bubble-arrow:active{background:rgba(255,255,255,0.25);}
+  .bubbleDetail{flex-basis:100%; background:var(--surface-2); border:1.5px solid var(--border-strong); border-radius:12px; padding:10px 14px; margin-top:-4px; font-size:12px; color:var(--ink-soft); display:none; width:100%;}
+  .bubbleDetail.show{display:block;}
+  .bubbleDetail .row{margin-bottom:6px;}
+  .bubbleDetail b{color:var(--ink);}
+  .bubbleDetail input{width:100%; margin-top:4px; border:1px solid var(--border-strong); border-radius:6px; height:26px; padding:0 8px; font-size:11.5px; font-family:'Inter';}
+
+  .dataIconBtn{margin-left:auto; flex:0 0 auto; width:38px; height:38px; border-radius:10px; border:1px solid rgba(255,255,255,0.22); background:rgba(255,255,255,0.08); color:#fff; font-size:18px; cursor:pointer;}
+  .modalBg{position:fixed; inset:0; background:rgba(28,26,30,0.45); display:none; align-items:center; justify-content:center; z-index:50;}
+  .modalBox{background:var(--surface); border-radius:16px; padding:22px; width:min(380px,90vw); display:flex; flex-direction:column; gap:12px; box-shadow:0 10px 30px rgba(0,0,0,0.2);}
+  .modalBox h3{font-family:'Bebas Neue'; font-size:26px; margin:0; color:var(--primary-deep); font-weight:400;}
+  .modalBox .hint{font-size:12px; color:var(--ink-soft);}
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border-strong); border-radius:8px;}
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="friseBar">
+    <div class="friseLbl">Semaine</div>
+    <div class="friseTrack" id="friseTrack"></div>
+    <button class="dataIconBtn" id="dataBtn" title="Importer / exporter les données">⇅</button>
+  </div>
+  <div id="app">
+    <nav id="sidebar">
+      <div class="brand display">ANCRAGE</div>
+      <div class="navlist" id="navlist"></div>
+    </nav>
+    <main id="content"></main>
+  </div>
+</div>
+<div class="modalBg" id="dataModal">
+  <div class="modalBox">
+    <h3>Données</h3>
+    <div class="hint">Toutes les séances de toutes les semaines sont incluses.</div>
+    <button class="btn btn-primary" id="mExport">⇩ Exporter mes données</button>
+    <button class="btn btn-ghost" id="mImport">⇧ Importer un fichier</button>
+    <button class="btn btn-ghost" id="dataClose">Fermer</button>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none;">
+  </div>
+</div>
+
+<script>
+/* ================= DATA ================= */
+const RIR_TABLE = {
+  low:  {lourd:'2-3', isole:'2'},
+  mid1: {lourd:'1-2', isole:'1-2'},
+  mid2: {lourd:'1-2', isole:'1'},
+  s7:   {lourd:'0-1 (dernière série)', isole:'1'},
+  s8:   {lourd:'3-4 (deload)', isole:'3-4 (deload)'}
+};
+function rirPhase(week){
+  if(week<=2) return 'low';
+  if(week<=4) return 'mid1';
+  if(week<=6) return 'mid2';
+  if(week===7) return 's7';
+  return 's8';
+}
+function getRir(ex, week){ return RIR_TABLE[rirPhase(week)][ex.rirType]; }
+function getSeriesCount(ex, week){
+  let base = ex.baseSeries;
+  if(ex.id==='nordic-curl' && week>=3) base = 4;
+  if(week===8) base = Math.max(1, Math.ceil(base/2));
+  return base;
+}
+function tempoModern(t){
+  const segs = [
+    {n:t.ecc, l:'Descente', ic:'↓'},
+    {n:t.pb, l:'Pause bas', ic:'⏸'},
+    {n:t.conc, l:'Montée', ic:'↑'},
+    {n:t.pt, l:'Pause haut', ic:'⏸'}
+  ];
+  return `<div class="tempoModern">` + segs.map(s=>
+    `<div class="tempoSeg"><span class="ticon">${s.ic}</span><span class="tnum${s.n===0?' zero':''}">${s.n}</span><span class="tlbl">${s.l}</span></div>`
+  ).join('') + `</div>`;
+}
+
+const WARMUPS = {
+  s1: ["Cercles de hanche à 4 pattes — 30s/côté","Marche latérale avec élastique aux chevilles — 15 pas/sens","Squats poids du corps — 12 reps","Pont fessier au sol — 10 reps","Bascules de cheville contre un mur — 6/côté"],
+  s2: ["Rotations d'épaule amples — 10/sens","Tirage horizontal élastique ancré — 15 reps","Développé élastique léger devant soi — 12 reps","Rotation externe d'épaule avec élastique, coude au corps — 10/côté"],
+  s3: ["Leg swings avant/arrière — 10/jambe","Good morning léger au poids du corps — 10 reps","Fentes marchées — 8/jambe","Cercles de cheville — 10/sens"],
+  s4: ["Rotation thoracique en fente — 5/côté","Tirage horizontal élastique — 15 reps","Pull-apart élastique à deux mains — 15 reps","Développé élastique incliné léger — 12 reps"]
+};
+
+const SESSIONS = {
+  s1:{label:'Séance 1', sub:'Bas du corps', exercises:[
+    {id:'back-squat', name:'Back squat barre haute', rirType:'lourd', materiel:'Smith ou barre libre', baseSeries:3, reps:'6-10',
+     exec:"Pieds largeur épaules · Genoux dans l'axe des orteils · Descente cuisses parallèles · Gainage maintenu · Regard fixe",
+     tips:"La profondeur détermine le recrutement fessier : plus tu descends bas (sans perdre la neutralité lombaire), plus le grand fessier travaille en fin de descente et en début de remontée. Erreur fréquente : les talons qui décollent — signe d'un manque de mobilité de cheville, à corriger via l'échauffement plutôt qu'en réduisant l'amplitude. Expire en poussant, pas en descendant.",
+     tempo:{ecc:3,pb:0,conc:1,pt:1}},
+    {id:'hip-thrust', name:'Hip thrust', rirType:'lourd', materiel:'Smith + banc', baseSeries:4, reps:'8-12',
+     exec:"Omoplates calées sur banc · Menton rentré · Pousse par les talons · Contraction fessier max en haut (pas de cambrure) · Barre sur les hanches",
+     tips:"Le point critique est le verrouillage en haut : pense à « basculer le bassin vers l'arrière » sur les 10 derniers degrés pour cibler le grand fessier plutôt que les lombaires. Si tu sens le bas du dos travailler plus que les fessiers, la barre est probablement trop avancée sur les hanches, ou la rétroversion du bassin manque en fin de mouvement.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'abduction', name:'Abduction poulie basse', rirType:'isole', materiel:'Poulie basse + sangle cheville', baseSeries:4, reps:'8-12', unilateral:true,
+     exec:"Buste stable, pas de balan · « Pousse le genou vers l'extérieur » · Tempo lent · Charge fixe 6kg — proche de l'échec dès technique propre",
+     tips:"Le moyen fessier est un petit muscle stabilisateur — inutile de chercher l'amplitude maximale au prix d'un balancement du buste. Une amplitude plus courte et strictement contrôlée vaut mieux. Le vrai levier de progression ici, c'est le temps sous tension, pas la charge.",
+     tempo:{ecc:3,pb:0,conc:1,pt:1}},
+    {id:'leg-extension', name:'Leg extension', rirType:'isole', materiel:'Poulie basse + sangle + banc', baseSeries:3, reps:'12-15', unilateral:true,
+     exec:"Contraction quad en haut · Pause 1s · Contrôle la descente",
+     tips:"Légère rotation de la pointe de pied vers l'intérieur si confortable, pour accentuer le vaste médial. Évite de basculer le buste vers l'arrière en fin de mouvement — signe que tu compenses avec les fléchisseurs de hanche plutôt qu'avec le quadriceps.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'nordic-curl', name:'Nordic curl', rirType:'isole', materiel:'Chevilles bloquées', baseSeries:3, reps:'4-8',
+     exec:"Descente lente · Mains prêtes à amortir · Aide-toi des mains pour remonter au début · Ne cherche pas l'échec",
+     tips:"C'est l'exercice ischio-jambiers avec le plus haut niveau de preuve scientifique pour la prévention de blessures — la portion excentrique (la descente) est ce qui compte vraiment, ne la sacrifie jamais pour faire plus de reps. Si tu tombes avant la moitié du mouvement, c'est normal en début de pratique : la force nécessaire ici prend plusieurs semaines à se construire.",
+     tempo:{ecc:4,pb:0,conc:1,pt:0}}
+  ]},
+  s2:{label:'Séance 2', sub:'Haut du corps', exercises:[
+    {id:'tirage-vertical-bilat', name:'Tirage vertical bilatéral', rirType:'lourd', materiel:'Poulie haute, barre large', baseSeries:4, reps:'8-12',
+     exec:"Prise large pronation · Coudes vers l'extérieur puis les hanches · Ne descends pas sous le haut de la poitrine",
+     tips:"Évite de tirer avec les bras en premier — le signal doit venir des dorsaux : imagine que tu ramènes tes coudes vers tes poches arrière. Si tes biceps brûlent avant ton dos, ta prise est probablement trop étroite ou tu inities le mouvement avec les bras.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'tractions-aus', name:'Tractions australiennes', rirType:'lourd', materiel:'Barre smith réglée hauteur bassin', baseSeries:3, reps:'8-12',
+     exec:"Corps aligné (planche) · Poitrine vers la barre · Plus horizontal = plus dur (ajuste l'angle, pas le poids)",
+     tips:"Plus tes hanches sont hautes (corps proche de la verticale), plus l'exercice est facile — c'est ton curseur de progression naturel avant la traction complète. Garde les fessiers contractés pour éviter que le bassin ne s'affaisse, ce qui protège le bas du dos.",
+     tempo:{ecc:2,pb:0,conc:1,pt:0}},
+    {id:'developpe-couche', name:'Développé couché (barre libre)', rirType:'lourd', materiel:'Barre libre + banc', baseSeries:3, reps:'6-10',
+     exec:"Omoplates rétractées/calées · Pieds ancrés · Trajectoire diagonale vers le bas de la poitrine",
+     tips:"La trajectoire de la barre n'est pas verticale : elle descend vers le bas de la poitrine et remonte légèrement vers le visage — une trajectoire en J inversé. Garde les omoplates serrées et immobiles tout du long ; cette stabilité scapulaire protège l'épaule et transfère la force efficacement.",
+     tempo:{ecc:3,pb:0,conc:1,pt:1}},
+    {id:'pompes', name:'Pompes (+ genoux)', rirType:'isole', materiel:'Aucun', baseSeries:2, reps:'10-15', isPushup:true,
+     exec:"Corps aligné tête-bassin-talons · Coudes ~45° · Max de pompes normales, puis enchaîne sans pause sur les genoux jusqu'à la fin de la série",
+     tips:"Garde le regard fixe à environ 30 cm devant tes mains, pas vers le bas — ça évite que la tête ne tire le haut du corps vers l'avant et casse l'alignement. Sur la version genoux, garde les hanches alignées avec les épaules, ne les laisse pas remonter pour « tricher ».",
+     tempo:{ecc:2,pb:0,conc:1,pt:0}},
+    {id:'arnold', name:'Développé Arnold', rirType:'lourd', materiel:'Haltères', baseSeries:3, reps:'8-12',
+     exec:"Départ paumes vers toi, coudes bas · Rotation en poussant → paumes avant en haut · Contrôle la rotation inverse à la descente · Rampe de charge en 1ère séance",
+     tips:"La rotation doit être progressive et fluide, pas un mouvement brusque en début de poussée — pense à « dévisser » les haltères pendant toute la montée, pas seulement au sommet. Une gêne à l'épaule pendant la rotation ? Réduis l'amplitude de rotation plutôt que la charge.",
+     tempo:{ecc:3,pb:0,conc:1,pt:0}},
+    {id:'rappel-fessier', name:'Rappel fessier — kickback poulie basse', rirType:'isole', materiel:'Poulie basse + sangle cheville', baseSeries:3, reps:'15-20', unilateral:true,
+     exec:"Buste penché en avant · Jambe tendue arrière-haut · Tronc gainé (pas de cambrure) · Contraction fessier en fin de mouvement",
+     tips:"L'erreur la plus fréquente est de créer le mouvement avec le bas du dos plutôt qu'avec la hanche — imagine que tu pousses ton talon vers le plafond derrière toi, pas que tu « lèves la jambe ». Le tronc doit rester complètement immobile.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}}
+  ]},
+  s3:{label:'Séance 3', sub:'Bas du corps', exercises:[
+    {id:'rdl', name:'RDL', rirType:'lourd', materiel:'Barre libre', baseSeries:4, reps:'8-12',
+     exec:"Genoux légèrement fléchis · Barre glisse le long des cuisses · Dos plat · Hanches vers l'arrière · Descends tant que le dos reste plat",
+     tips:"La sensation d'étirement dans les ischio-jambiers, pas la douleur, est ton signal d'arrêt en descente — pas une distance fixe. Le dos plat n'est pas négociable : si tu sens ta colonne s'arrondir, tu es déjà allée plus loin que ta mobilité du jour ne le permet.",
+     tempo:{ecc:3,pb:0,conc:1,pt:1}},
+    {id:'step-up', name:'Step-up (poulie)', rirType:'lourd', materiel:'Poulie basse + banc/box', baseSeries:4, reps:'8-10', unilateral:true,
+     exec:"Pied ENTIER posé au milieu du banc · Box à hauteur ~90° de flexion de genou en bas · Buste droit · Pousse par le talon · Pas d'élan · Contrôle la descente",
+     tips:"Résiste à la tentation de te propulser avec la jambe restée au sol — teste-le : si tu peux faire le mouvement avec cette jambe qui ne touche presque plus le sol, ta jambe motrice travaille vraiment. Le contrôle de la descente compte autant que la montée pour le fessier.",
+     tempo:{ecc:2,pb:0,conc:1,pt:0}},
+    {id:'fire-hydrant', name:'Fire hydrant', rirType:'isole', materiel:'Poulie basse + sangle cheville', baseSeries:3, reps:'10-15', unilateral:true,
+     exec:"Angle genou fixe 90° · Bassin/buste immobiles · Mouvement vient de la hanche uniquement",
+     tips:"Le piège classique : faire pivoter tout le bassin pour gagner en amplitude — ça délègue le travail aux lombaires et retire la tension du fessier. Une amplitude courte et contrôlée, buste immobile, vaut mieux qu'une grande amplitude avec un bassin qui bouge.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'leg-curl', name:'Leg curl', rirType:'isole', materiel:'Poulie basse + sangle cheville', baseSeries:3, reps:'12-15', unilateral:true,
+     exec:"Pointe de pied fléchie vers le tibia · Contrôle l'excentrique",
+     tips:"Contracte fort en fin de mouvement (talon vers la fesse) et tiens une seconde — ce pic de contraction fait la différence sur l'ischio-jambier en isolation. Garde le bassin plaqué, ne le laisse pas se soulever pour « aider » le mouvement.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'presse', name:'Presse', rirType:'lourd', materiel:'Smith', baseSeries:4, reps:'10-15',
+     exec:"Pieds légèrement avancés par rapport à la barre · Pas de verrouillage complet des genoux · Amplitude ~90°",
+     tips:"La position des pieds change tout : plus haut sur la plateforme = plus de fessier/ischio, plus bas = plus de quadriceps. Ne verrouille jamais complètement les genoux en haut — l'articulation encaisse le plus de charge à cet endroit sans bénéfice musculaire supplémentaire.",
+     tempo:{ecc:3,pb:0,conc:1,pt:0}}
+  ]},
+  s4:{label:'Séance 4', sub:'Haut du corps', exercises:[
+    {id:'tirage-vertical-uni', name:'Tirage vertical unilatéral', rirType:'lourd', materiel:'Poulie haute + poignée + banc incliné', baseSeries:3, reps:'8-12', unilateral:true,
+     exec:"Banc incliné et positionné à l'envers (dossier face à toi) · Assise sur la petite assise · Main libre en haut du dossier pour te stabiliser · Prise neutre côté travaillant",
+     tips:"En unilatéral, la tentation de tricher avec le buste est immédiate — le banc incliné est justement là pour l'empêcher. Concentre-toi sur l'omoplate qui descend et se rapproche de la colonne avant même que le coude ne bouge.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'tirage-horizontal', name:'Tirage horizontal', rirType:'lourd', materiel:'Poulie basse + poignée triangle', baseSeries:4, reps:'10-15',
+     exec:"Prise neutre resserrée · Omoplates rapprochées avant de plier les coudes · Pause 1s en contraction",
+     tips:"Le mouvement commence aux omoplates, pas aux coudes : rapproche-les d'abord, laisse les coudes suivre ensuite. Évite de te pencher en arrière avec le buste pour « aider » à tirer plus lourd — ça retire la tension du dos pour la transférer aux lombaires.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}},
+    {id:'developpe-incline', name:'Développé incliné (barre libre)', rirType:'lourd', materiel:'Barre libre + banc inclinable', baseSeries:3, reps:'8-12',
+     exec:"Banc 30-45° · Même rétraction scapulaire que le couché",
+     tips:"Au-delà de 45°, l'exercice devient un développé épaules déguisé — reste strictement entre 30 et 45° pour cibler le haut des pecs. La trajectoire de la barre descend vers le haut de la poitrine, pas vers le cou.",
+     tempo:{ecc:3,pb:0,conc:1,pt:1}},
+    {id:'dips', name:'Dips sur banc', rirType:'isole', materiel:'Banc', baseSeries:2, reps:'10-15',
+     exec:"Mains sur banc derrière toi · Jambes tendues (dur) ou fléchies (facile) · Descends à ~90° au coude · Stop si les épaules tirent vers l'avant",
+     tips:"Descends seulement jusqu'où tes épaules restent confortables — c'est l'articulation la plus à risque de cet exercice si tu descends trop bas avec les mains fixes derrière toi. Coudes qui pointent vers l'arrière, pas vers l'extérieur.",
+     tempo:{ecc:2,pb:0,conc:1,pt:0}},
+    {id:'reverse-fly', name:'Reverse fly (poulie)', rirType:'isole', materiel:'Poulie haute fixe', baseSeries:3, reps:'12-15', unilateral:true,
+     exec:"Câble croisé devant le corps · Arrête à hauteur d'épaule (pas plus bas) · Coude légèrement fléchi et fixe",
+     tips:"Pense « coudes vers l'arrière et vers le haut », pas « mains vers l'arrière » — ça évite de transformer le mouvement en tirage classique et garde la tension sur le deltoïde postérieur. Charge légère : c'est un petit muscle souvent négligé, l'ego n'a pas sa place ici.",
+     tempo:{ecc:2,pb:0,conc:1,pt:1}}
+  ]}
+};
+
+const OPTIONAL_BLOCKS = [
+  {
+    "key": "respiration",
+    "title": "Respiration / activation",
+    "dur": "2-3 min",
+    "items": [
+      {
+        "name": "Respiration diaphragmatique",
+        "info": "~1 min",
+        "position": "Allongée sur le dos, genoux fléchis pieds au sol, ou assise confortablement",
+        "materiel": "Aucun",
+        "exec": "Main sur le ventre, inspire par le nez en gonflant le ventre (pas la poitrine), expire lentement par la bouche en rentrant le ventre",
+        "tips": "La main sur le ventre doit se soulever à l'inspiration — c'est le signe que tu respires avec le diaphragme et non les épaules. Expire toujours plus longtemps que tu n'inspires pour activer la détente."
+      },
+      {
+        "name": "Respiration en boîte",
+        "info": "4-6 cycles",
+        "position": "Assise, dos droit, ou allongée",
+        "materiel": "Aucun",
+        "exec": "4s inspire, 4s retiens poumons pleins, 4s expire, 4s retiens poumons vides — répète le cycle",
+        "tips": "Les deux temps de rétention comptent autant que les phases actives, ne les précipite pas. Si 4s est inconfortable au début, commence à 3s et augmente progressivement."
+      },
+      {
+        "name": "Respiration costale",
+        "info": "~1 min",
+        "position": "Assise ou debout, dos droit",
+        "materiel": "Aucun",
+        "exec": "Mains sur les côtes (pas le ventre), élargis les côtes latéralement en inspirant, comme un accordéon qui s'ouvre",
+        "tips": "Beaucoup de gens ne respirent que par le ventre ou que par le haut — cette variante réveille l'expansion latérale de la cage thoracique, utile pour la mobilité avant le haut du corps."
+      },
+      {
+        "name": "90/90 allongée + respiration profonde",
+        "info": "~2 min",
+        "position": "Allongée sur le dos, jambes surélevées à 90°/90° sur un banc ou une chaise",
+        "materiel": "Banc ou chaise",
+        "exec": "Respiration lente et profonde pendant 1 à 2 minutes dans cette position",
+        "tips": "Cette position réduit passivement la tension du bas du dos et des hanches en plus de faciliter la respiration diaphragmatique — bon point de départ si tu es tendue avant une séance jambes."
+      },
+      {
+        "name": "Bras au-dessus de la tête + respiration",
+        "info": "6-8 cycles",
+        "position": "Debout ou assise, bras le long du corps",
+        "materiel": "Aucun",
+        "exec": "Lève les bras au-dessus de la tête en inspirant, redescends-les en expirant, mouvement fluide",
+        "tips": "Laisse la respiration dicter la vitesse du mouvement, pas l'inverse. Bonne transition pour réveiller le haut du corps avant la mobilité épaules."
+      }
+    ]
+  },
+  {
+    "key": "hanches",
+    "title": "Mobilité bas du corps — hanches + chevilles",
+    "dur": "~10 min",
+    "items": [
+      {
+        "name": "90/90 hip stretch",
+        "info": "45s/côté",
+        "position": "Assise au sol, jambe avant fléchie à 90° devant toi, jambe arrière fléchie à 90° sur le côté",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Bascule doucement le buste vers la jambe avant, puis alterne de côté",
+        "tips": "Garde le bassin ancré au sol, ne le laisse pas basculer vers l'arrière pour compenser — une petite amplitude propre vaut mieux qu'une grande amplitude trichée."
+      },
+      {
+        "name": "Pigeon",
+        "info": "45s/côté",
+        "position": "Jambe avant pliée devant le corps (genou vers l'extérieur), jambe arrière tendue derrière",
+        "materiel": "Aucun (coussin sous la fesse si besoin)",
+        "exec": "Penche le buste vers l'avant au-dessus de la jambe pliée pour intensifier l'étirement",
+        "tips": "Sensation attendue : étirement profond dans la fesse et l'extérieur de la hanche avant. Si le genou tire plutôt que la fesse, ajoute un coussin sous la fesse pour surélever le bassin."
+      },
+      {
+        "name": "Fente basse + flexion latérale",
+        "info": "30s/côté",
+        "position": "Fente basse, genou arrière au sol, genou avant fléchi à 90°",
+        "materiel": "Aucun (tapis conseillé pour le genou)",
+        "exec": "Bras du côté de la jambe arrière qui s'étire vers le haut et sur le côté, hanches basses et carrées vers l'avant",
+        "tips": "Le vrai étirement du fléchisseur de hanche vient de la poussée du bassin vers l'avant, pas de la flexion latérale seule — pousse d'abord la hanche vers le sol avant d'incliner le buste."
+      },
+      {
+        "name": "Cercles de hanche à 4 pattes",
+        "info": "8/sens/côté",
+        "position": "À quatre pattes, mains sous les épaules, genoux sous les hanches",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Un genou qui trace des cercles amples dans l'air, dans un sens puis dans l'autre",
+        "tips": "Le bassin doit rester stable pendant que la hanche bouge — si tout le buste suit le mouvement, réduis l'amplitude. Bon indicateur de contrôle articulaire, pas seulement de souplesse."
+      },
+      {
+        "name": "Grenouille",
+        "info": "45s",
+        "position": "À quatre pattes, genoux écartés au maximum, pieds alignés dans le prolongement des genoux",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Recule doucement le bassin vers les talons en gardant les genoux écartés",
+        "tips": "Vas-y très progressivement — un des étirements les plus intenses pour l'aine. Arrête-toi à la sensation d'étirement franc, jamais à la douleur aiguë."
+      },
+      {
+        "name": "Bascules de cheville contre un mur",
+        "info": "8/côté",
+        "position": "Debout face à un mur, un pied à environ 10cm du mur, genou pointé vers le mur",
+        "materiel": "Un mur",
+        "exec": "Pousse le genou vers le mur sans décoller le talon du sol, recule le pied si nécessaire",
+        "tips": "La distance pied-mur est ton indicateur de progression : plus tu peux reculer le pied en gardant le talon au sol, plus ta dorsiflexion s'améliore — note-la pour suivre tes progrès."
+      },
+      {
+        "name": "Cercles de cheville",
+        "info": "10/sens/côté",
+        "position": "Assise ou debout en appui sur une jambe",
+        "materiel": "Aucun",
+        "exec": "Cercles amples de la cheville dans un sens puis dans l'autre",
+        "tips": "Fais les cercles aussi grands que possible — exercice de mobilité articulaire globale, pas un étirement ciblé, l'amplitude complète est ce qui compte."
+      },
+      {
+        "name": "Étirement mollet en fente contre mur",
+        "info": "30s/côté",
+        "position": "Fente, mains sur le mur devant toi, jambe arrière tendue talon au sol",
+        "materiel": "Un mur",
+        "exec": "Penche le buste vers le mur en gardant le talon arrière plaqué au sol",
+        "tips": "Pour cibler le soléaire (mollet profond) plutôt que le gastrocnémien, refais l'exercice genou arrière légèrement fléchi — utile si tu manques de mobilité de cheville au squat."
+      },
+      {
+        "name": "Étirement adducteurs au mur",
+        "info": "30s/côté",
+        "position": "Debout, pied de la jambe étirée écarté sur le côté, talon au sol, pointe vers l'avant",
+        "materiel": "Un mur",
+        "exec": "Poussée douce du bassin vers le mur côté jambe étirée, jambe opposée pliée",
+        "tips": "Garde le bassin face à l'avant : si le bassin tourne, l'étirement se perd dans la hanche."
+      },
+      {
+        "name": "Étirement fléchisseurs de hanche debout",
+        "info": "30s/côté",
+        "position": "Pied arrière posé sur un banc ou une chaise, genou arrière au sol ou pied surélevé, buste droit",
+        "materiel": "Banc ou chaise",
+        "exec": "Engage le bassin vers l'avant en contractant le fessier de la jambe arrière",
+        "tips": "Le vrai étirement vient du fessier engagé, pas d'un cambrage du bas du dos."
+      },
+      {
+        "name": "Rotations de hanche assise",
+        "info": "10/sens/côté",
+        "position": "Assise au sol, jambes tendues devant",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Plie un genou, pied au sol, et fais pivoter la cuisse de l'intérieur vers l'extérieur puis inversement",
+        "tips": "Le genou suit la rotation de la cuisse sans que le buste bascule."
+      },
+      {
+        "name": "Squat profond maintenu",
+        "info": "30-45s",
+        "position": "Pieds largeur d'épaules, orteils légèrement ouverts, talons au sol, bras tendus devant",
+        "materiel": "Mur optionnel pour l'équilibre",
+        "exec": "Descends en squat profond et maintiens la position en respirant calmement",
+        "tips": "Si les talons décollent, réduis la profondeur ou cale-les sur un petit support."
+      },
+      {
+        "name": "Étirement grand fessier allongé",
+        "info": "30s/côté",
+        "position": "Allongée sur le dos, cheville d'une jambe posée sur le genou opposé",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Ramène la cuisse de la jambe pliée vers la poitrine avec les mains derrière la cuisse",
+        "tips": "Garde la tête et les épaules au sol, la sensation doit être dans la fesse."
+      }
+    ]
+  },
+  {
+    "key": "colonne",
+    "title": "Mobilité haut du corps — colonne, épaules, poignets, nuque",
+    "dur": "~10 min",
+    "items": [
+      {
+        "name": "Cat-cow",
+        "info": "8-10 cycles",
+        "position": "À quatre pattes, mains sous les épaules, genoux sous les hanches",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Alterne dos rond (menton et bassin qui se rapprochent) et dos creux (poitrine et bassin qui s'ouvrent), synchronisé à la respiration",
+        "tips": "Inspire dans le dos creux, expire dans le dos rond. Fais bouger la colonne vertèbre par vertèbre plutôt que par blocs pour vraiment mobiliser chaque segment."
+      },
+      {
+        "name": "Thread the needle",
+        "info": "6/côté",
+        "position": "À quatre pattes",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Glisse un bras sous le corps, paume vers le ciel, jusqu'à poser l'épaule et la tempe au sol, puis reviens et répète de l'autre côté",
+        "tips": "La rotation doit venir du haut du dos (thoracique), pas des lombaires — garde le bassin stable et carré pendant que le buste tourne."
+      },
+      {
+        "name": "Rotation thoracique en fente",
+        "info": "6/côté",
+        "position": "Fente basse, main au sol ou sur la cuisse avant",
+        "materiel": "Aucun (tapis conseillé pour le genou)",
+        "exec": "L'autre bras s'ouvre vers le plafond en tournant le buste vers le ciel, regard qui suit la main",
+        "tips": "Garde le bassin face à l'avant pendant toute la rotation — si les hanches tournent avec le buste, tu perds l'isolation thoracique qui fait l'intérêt de l'exercice."
+      },
+      {
+        "name": "Étirement pec au mur",
+        "info": "30s/côté",
+        "position": "Debout à côté d'un mur, bras tendu à hauteur d'épaule, paume contre le mur",
+        "materiel": "Un mur",
+        "exec": "Tourne le buste et les pieds à l'opposé du mur en gardant la main fixe",
+        "tips": "Varie légèrement la hauteur du bras (plus haut, plus bas que l'épaule) entre deux répétitions — ça cible des fibres différentes du pectoral, utile après tes séances de développé."
+      },
+      {
+        "name": "Posture de l'enfant + extension des bras",
+        "info": "45s",
+        "position": "Assise sur les talons, buste plié vers l'avant",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Bras tendus loin devant toi au sol, front qui se rapproche du tapis, bassin qui reste vers les talons",
+        "tips": "Marche un peu plus loin avec les doigts pour intensifier l'étirement des lats et des épaules — bonne posture de décompression après les tirages lourds."
+      },
+      {
+        "name": "Cercles d'épaule amples",
+        "info": "10/sens",
+        "position": "Debout ou assise, bras relâchés le long du corps",
+        "materiel": "Aucun",
+        "exec": "Cercles amples des épaules vers l'avant plusieurs fois, puis vers l'arrière",
+        "tips": "Fais des cercles volontairement lents et amples — l'objectif est l'amplitude articulaire complète, sens bien les omoplates bouger, pas seulement les bras."
+      },
+      {
+        "name": "Wall slides",
+        "info": "10 reps",
+        "position": "Dos, tête et fessiers contre un mur, bras en position de W (coudes à 90° collés au mur)",
+        "materiel": "Un mur",
+        "exec": "Fais glisser les bras vers le haut le long du mur jusqu'à former un Y en gardant le contact, puis redescends",
+        "tips": "Si tes bras décollent du mur en montant, c'est un manque de mobilité thoracique ou d'épaule — réduis l'amplitude jusqu'où tu gardes le contact plutôt que de forcer le Y complet."
+      },
+      {
+        "name": "Rotations de poignet",
+        "info": "10/sens",
+        "position": "Bras tendus devant toi ou coudes fléchis près du corps",
+        "materiel": "Aucun",
+        "exec": "Cercles amples des poignets, mains jointes ou séparées, dans les deux sens",
+        "tips": "Utile avant les séances avec beaucoup d'appui sur les mains (pompes, planches, dips) — quelques cercles suffisent, pas besoin d'y passer plus d'une minute."
+      },
+      {
+        "name": "Étirement poignet",
+        "info": "20s x2 (flexion/extension)",
+        "position": "Bras tendu devant toi, paume vers le haut puis vers le bas",
+        "materiel": "Aucun",
+        "exec": "Avec l'autre main, tire doucement les doigts vers toi (extension), puis vers le bas (flexion)",
+        "tips": "Le poignet est une articulation sensible avec peu de marge — arrête-toi à la tension, jamais à la douleur, surtout après beaucoup d'appui au sol."
+      },
+      {
+        "name": "Rotations douces de la nuque",
+        "info": "5/sens",
+        "position": "Assise ou debout, dos droit",
+        "materiel": "Aucun",
+        "exec": "Oreille vers l'épaule d'un côté, puis menton vers la poitrine, puis oreille vers l'épaule de l'autre côté, mouvement lent et continu",
+        "tips": "N'inclus jamais de rotation complète en arrière (regarder le plafond) — reste sur le plan avant/latéral, plus sûr pour les cervicales."
+      },
+      {
+        "name": "Rotation externe d'épaule debout",
+        "info": "10/côté",
+        "position": "Debout, coude plié à 90° collé au corps, avant-bras devant, main libre",
+        "materiel": "Aucun (élastique optionnel)",
+        "exec": "Fais pivoter l'avant-bras vers l'extérieur en gardant le coude collé au corps",
+        "tips": "Garde le coude collé au flanc : c'est lui qui protège l'épaule."
+      },
+      {
+        "name": "Étirement dorsaux au banc",
+        "info": "30s/côté",
+        "position": "Agenouillée, bras tendus sur un banc devant toi, buste qui se penche vers l'avant",
+        "materiel": "Banc",
+        "exec": "Pousse les fesses vers les talons en laissant les bras s'allonger au-dessus du banc",
+        "tips": "Relâche la nuque et garde les épaules loin des oreilles."
+      },
+      {
+        "name": "Étirement triceps",
+        "info": "20s/côté",
+        "position": "Debout ou assise, bras relevé, coude pointant vers le plafond",
+        "materiel": "Aucun",
+        "exec": "Attrape le coude avec la main opposée et tire-le doucement derrière la tête",
+        "tips": "Évite de tirer sur le coude : la pression doit venir de la main, pas de la nuque."
+      },
+      {
+        "name": "Omoplates en pompe scapulaire",
+        "info": "10 reps",
+        "position": "Position de pompe sur les mains ou sur les genoux, bras tendus, corps aligné",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Sans plier les coudes, écarte puis rapproche les omoplates en faisant monter et descendre le haut du dos",
+        "tips": "Seules les omoplates bougent, les bras restent tendus."
+      },
+      {
+        "name": "Ouverture thoracique bras en T",
+        "info": "8-10 reps",
+        "position": "Allongée sur le côté, genoux pliés, bras tendus devant à hauteur d'épaule",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Ouvre le bras du dessus vers l'arrière en tournant le buste, regard qui suit la main",
+        "tips": "Laisse la rotation venir du haut du dos, les genoux restent joints."
+      }
+    ]
+  },
+  {
+    "key": "core",
+    "title": "Core / gainage",
+    "dur": "~15 min",
+    "items": [
+      {
+        "name": "Dead bug",
+        "info": "8-10/côté",
+        "position": "Allongée sur le dos, bras tendus vers le plafond, genoux fléchis à 90° au-dessus des hanches",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Étends lentement un bras derrière la tête et la jambe opposée vers le sol sans décoller le bas du dos, puis reviens et alterne",
+        "tips": "Le bas du dos qui reste plaqué au sol est LE critère de réussite — si le dos se creuse dès que le bras/la jambe bougent, réduis l'amplitude. Exercice de contrôle, pas d'amplitude maximale."
+      },
+      {
+        "name": "Bird dog",
+        "info": "8-10/côté",
+        "position": "À quatre pattes, mains sous les épaules, genoux sous les hanches",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Étends un bras devant et la jambe opposée derrière simultanément, bassin stable, puis reviens et alterne",
+        "tips": "Imagine un verre d'eau posé sur le bas du dos qui ne doit pas se renverser — image classique pour comprendre le niveau de stabilité du bassin recherché."
+      },
+      {
+        "name": "Planche",
+        "info": "20-40s",
+        "position": "Appui sur les avant-bras (ou mains) et les pointes de pied, corps aligné",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Classique (face au sol), latérale (sur un avant-bras) ou avec jambe levée — maintiens la position gainée",
+        "tips": "Le piège classique : le bassin qui descend au fil des secondes. Mieux vaut une planche plus courte mais parfaitement gainée qu'une planche longue avec un bassin qui s'affaisse."
+      },
+      {
+        "name": "Hundred",
+        "info": "100 battements",
+        "position": "Allongée sur le dos, jambes tendues ou fléchies en l'air, tête et épaules légèrement décollées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Petits battements de bras tendus le long du corps, rythmés sur la respiration, jusqu'à 100 battements",
+        "tips": "Classique du pilates — le bas du dos doit rester en contact avec le sol tout du long. Si la nuque tire, soutiens légèrement la tête avec une main."
+      },
+      {
+        "name": "Roll-up",
+        "info": "6-8 reps",
+        "position": "Allongée sur le dos, bras tendus au-dessus de la tête, jambes tendues",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Déroule la colonne vertèbre par vertèbre pour venir t'asseoir, bras qui passent au-dessus des jambes, puis redéroule aussi lentement",
+        "tips": "L'objectif n'est pas la vitesse mais le contrôle vertèbre par vertèbre — si tu 'sautes' directement en position assise, tu passes à côté du travail abdominal profond."
+      },
+      {
+        "name": "Planche avec touches d'épaule",
+        "info": "10/côté",
+        "position": "Planche haute, mains sous les épaules, corps aligné",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Touche l'épaule opposée avec une main, alterne, bassin le plus immobile possible",
+        "tips": "Écarte légèrement les pieds pour augmenter ta base de stabilité si le bassin bouge trop — exercice anti-rotation, le but est justement d'empêcher le bassin de suivre le bras."
+      },
+      {
+        "name": "Pallof press à la poulie basse",
+        "info": "10-12/côté",
+        "position": "Debout, épaule perpendiculaire à la poulie, poignée tenue à deux mains devant le sternum",
+        "materiel": "Poulie basse",
+        "exec": "Pousse la poignée droit devant toi en résistant à la rotation que le câble essaie de créer, puis reviens",
+        "tips": "Plus tu t'éloignes de la poulie, plus le bras de levier (et la difficulté anti-rotation) augmente — pas besoin de charge lourde, la distance fait déjà le travail."
+      },
+      {
+        "name": "Superman léger",
+        "info": "10-12 reps",
+        "position": "Allongée sur le ventre, bras tendus devant toi",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Lève simultanément bras et jambes tendus de quelques centimètres au-dessus du sol, tiens brièvement, redescends",
+        "tips": "Léger veut dire léger : quelques centimètres suffisent, ce n'est pas une extension lombaire maximale. Le but est l'activation, pas la charge."
+      },
+      {
+        "name": "Reverse crunch — abdos du bas",
+        "info": "10-12 reps",
+        "position": "Allongée sur le dos, genoux fléchis ramenés vers la poitrine, bras au sol le long du corps",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Décolle légèrement le bassin du sol en ramenant les genoux vers la poitrine, contrôle la descente",
+        "tips": "Le mouvement vient du bassin qui se soulève, pas des jambes qui se balancent — évite l'élan, sinon tu perds l'essentiel du travail abdominal."
+      },
+      {
+        "name": "Relevé de jambes — abdos du bas",
+        "info": "8-12 reps",
+        "position": "Allongée sur le dos, jambes tendues ou légèrement fléchies vers le plafond",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Descends les jambes lentement vers le sol en gardant le bas du dos plaqué, remonte avant que le dos ne décolle",
+        "tips": "La distance à laquelle tu peux descendre les jambes SANS que le dos décolle, c'est ta vraie amplitude du jour, même si aller plus loin semble possible. Fléchis les genoux si besoin."
+      },
+      {
+        "name": "Flutter kicks — abdos du bas",
+        "info": "20-30s",
+        "position": "Allongée sur le dos, jambes tendues légèrement décollées du sol, mains sous le bassin si besoin",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Petits battements de jambes alternés, amplitude courte et rapide",
+        "tips": "Plus les jambes sont hautes, plus c'est facile ; plus elles sont basses, plus c'est exigeant pour le bas du dos — ajuste selon ton niveau du jour."
+      },
+      {
+        "name": "Hollow body hold",
+        "info": "15-25s",
+        "position": "Allongée sur le dos, bras tendus au-dessus de la tête, jambes tendues",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Décolle légèrement bras, tête, épaules et jambes du sol, bas du dos plaqué au sol, maintiens la position",
+        "tips": "Plus bras et jambes sont proches du sol, plus c'est difficile — si tu n'arrives pas à garder le dos plaqué, remonte-les plus haut jusqu'à trouver une position tenable."
+      },
+      {
+        "name": "Crunch au sol",
+        "info": "12-15 reps",
+        "position": "Allongée sur le dos, genoux pliés, pieds au sol, mains derrière la tête sans tirer",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Décolle les omoplates du sol en contractant les abdominaux, redescends lentement",
+        "tips": "Le mouvement part du ventre, la nuque reste relâchée."
+      },
+      {
+        "name": "Gainage latéral genou au sol",
+        "info": "20-30s/côté",
+        "position": "Sur le côté, appui sur l'avant-bras et le genou, hanches alignées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Maintiens la position en gardant le corps aligné de la tête au genou",
+        "tips": "Les hanches ne doivent pas tomber vers le sol."
+      },
+      {
+        "name": "Mountain climbers lents",
+        "info": "20 reps",
+        "position": "Position de planche haute, mains sous les épaules",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Ramène un genou vers la poitrine puis alterne, lentement et en contrôle",
+        "tips": "Le bassin reste bas et stable, pas de rebond."
+      },
+      {
+        "name": "Bateau (V-sit tenu)",
+        "info": "15-20s",
+        "position": "Assise, buste incliné en arrière, jambes tendues et légèrement surélevées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Maintiens la position en gardant le dos légèrement arrondi",
+        "tips": "Si c'est trop dur, plie légèrement les genoux."
+      },
+      {
+        "name": "Toe taps",
+        "info": "10/côté",
+        "position": "Allongée sur le dos, jambes en l'air, bras tendus le long du corps, épaules décollées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Touche le sol avec un pied, reviens, alterne",
+        "tips": "Le bas du dos reste plaqué au sol pendant toute la série."
+      }
+    ]
+  },
+  {
+    "key": "pilates",
+    "title": "Pilates",
+    "dur": "~15 min",
+    "items": [
+      {
+        "name": "Single leg stretch",
+        "info": "8/côté",
+        "position": "Allongée sur le dos, tête et épaules légèrement décollées, une jambe ramenée vers la poitrine, l'autre tendue",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Alterne les jambes en les étirant, mains posées sur les genoux",
+        "tips": "Garde les épaules décollées et le bas du dos plaqué."
+      },
+      {
+        "name": "Criss-cross",
+        "info": "8/côté",
+        "position": "Allongée sur le dos, mains derrière la tête, épaules décollées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Tourne le buste vers un genou tandis que l'autre jambe s'étend, alterne",
+        "tips": "Le mouvement vient de la rotation du buste, pas des coudes."
+      },
+      {
+        "name": "Swimming",
+        "info": "20 battements",
+        "position": "Allongée sur le ventre, bras et jambes tendus, front légèrement décollé",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Bats les bras et les jambes en alternance en gardant le buste allongé",
+        "tips": "Le bassin reste au sol, les mouvements sont petits et rapides."
+      },
+      {
+        "name": "Side kick",
+        "info": "10/jambe",
+        "position": "Allongée sur le côté, tête soutenue par le bras, jambes alignées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Lève la jambe du dessus, puis redescends-la en contrôle devant le corps",
+        "tips": "Le bassin ne roule pas vers l'avant."
+      },
+      {
+        "name": "Teaser",
+        "info": "5 reps",
+        "position": "Allongée sur le dos, jambes tendues, bras le long du corps",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Lève buste et jambes ensemble en V, bras tendus vers les pieds, puis redescends",
+        "tips": "Enroule la colonne vertèbre par vertèbre en redescendant."
+      },
+      {
+        "name": "Mermaid",
+        "info": "5/côté",
+        "position": "Assise sur le côté, jambes allongées, un bras au sol, l'autre au-dessus de la tête",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Soulève le bassin et étire le côté du corps en arc, puis reviens",
+        "tips": "Garde les hanches empilées, pas de bascule vers l'avant."
+      }
+    ]
+  },
+  {
+    "key": "yoga",
+    "title": "Yoga",
+    "dur": "~15 min",
+    "items": [
+      {
+        "name": "Guerrier 1",
+        "info": "30s/côté",
+        "position": "Fente avant, pied arrière à 45°, hanches face à l'avant, bras levés au-dessus de la tête",
+        "materiel": "Aucun",
+        "exec": "Descends le bassin vers le sol, bras tendus vers le ciel",
+        "tips": "Genou avant au-dessus de la cheville, pas au-delà des orteils."
+      },
+      {
+        "name": "Guerrier 2",
+        "info": "30s/côté",
+        "position": "Fente large, bras étendus à l'horizontale, regard vers la main avant",
+        "materiel": "Aucun",
+        "exec": "Plie le genou avant et ouvre les bras comme une arme",
+        "tips": "Le genou avant reste dans l'axe du pied, les hanches restent ouvertes."
+      },
+      {
+        "name": "Triangle",
+        "info": "30s/côté",
+        "position": "Jambes écartées, bras à l'horizontale, pied avant tourné vers l'extérieur",
+        "materiel": "Aucun",
+        "exec": "Penche le buste vers la jambe avant, main sur le tibia ou au sol, bras opposé vers le ciel",
+        "tips": "Garde les deux bras alignés, n'incline pas le buste vers l'avant."
+      },
+      {
+        "name": "Pont",
+        "info": "30-60s",
+        "position": "Allongée sur le dos, genoux pliés, pieds à largeur de hanches, bras le long du corps",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Soulève le bassin en serrant les fessiers, tiens la position",
+        "tips": "Les genoux restent dans l'axe des pieds."
+      },
+      {
+        "name": "Arbre",
+        "info": "30s/côté",
+        "position": "Debout sur une jambe, pied de l'autre jambe posé sur la cuisse ou le mollet, jamais sur le genou",
+        "materiel": "Mur optionnel pour l'équilibre",
+        "exec": "Joins les mains au-dessus de la tête et garde le regard fixe",
+        "tips": "Regarde un point fixe pour stabiliser l'équilibre."
+      },
+      {
+        "name": "Chaise",
+        "info": "30s",
+        "position": "Debout, pieds largeur de hanches, bras tendus devant",
+        "materiel": "Mur optionnel",
+        "exec": "Plie les genoux comme pour t'asseoir sur une chaise invisible, tiens la position",
+        "tips": "Les genoux restent au-dessus des pieds, le dos reste droit."
+      },
+      {
+        "name": "Demi-lune",
+        "info": "30s/côté",
+        "position": "Debout, une main au sol devant, jambe arrière levée à l'horizontale, bras opposé vers le ciel",
+        "materiel": "Aucun",
+        "exec": "Tiens l'équilibre en gardant le bassin de face",
+        "tips": "Le pied d'appui reste solidement ancré au sol."
+      }
+    ]
+  },
+  {
+    "key": "etirements",
+    "title": "Étirements + relaxation",
+    "dur": "~10 min",
+    "items": [
+      {
+        "name": "Pince debout",
+        "info": "40s",
+        "position": "Debout, pieds largeur de hanches",
+        "materiel": "Aucun",
+        "exec": "Penche le buste vers l'avant, jambes tendues ou légèrement fléchies, tête et bras relâchés vers le sol",
+        "tips": "Fléchis légèrement les genoux si la tension est excessive derrière les genoux plutôt que dans les ischio-jambiers — le relâchement de la nuque compte autant que l'étirement des jambes."
+      },
+      {
+        "name": "Étirement ischio",
+        "info": "30s/côté",
+        "position": "Allongée sur le dos, une jambe tendue vers le plafond",
+        "materiel": "Un mur, ou une sangle/serviette",
+        "exec": "Ramène doucement la jambe tendue vers toi avec la sangle, ou pose le talon contre un mur en te rapprochant progressivement",
+        "tips": "Garde l'autre jambe tendue au sol pour éviter de compenser avec le bassin qui bascule — c'est ce qui donne un étirement propre et isolé de l'ischio-jambier."
+      },
+      {
+        "name": "Chien tête en bas",
+        "info": "40s",
+        "position": "À quatre pattes, puis pousse le bassin vers le haut et l'arrière, bras et jambes tendus",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Bassin haut, talons qui cherchent le sol sans forcer, tête relâchée entre les bras",
+        "tips": "Plie légèrement les genoux si les ischio-jambiers ou le dos sont raides — mieux vaut un dos droit avec les genoux pliés qu'un dos rond pour forcer les jambes tendues."
+      },
+      {
+        "name": "Posture de l'enfant",
+        "info": "45s",
+        "position": "Assise sur les talons, buste plié vers l'avant",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Bassin vers les talons, front au sol ou sur les mains empilées, respiration lente",
+        "tips": "Position de repos classique entre deux exercices plus intenses — utile aussi pour revenir au calme si le rythme cardiaque est monté pendant le core."
+      },
+      {
+        "name": "Étirement quadriceps debout",
+        "info": "30s/côté",
+        "position": "Debout en appui sur une jambe (mur ou meuble pour l'équilibre si besoin)",
+        "materiel": "Aucun (appui optionnel)",
+        "exec": "Attrape la cheville derrière toi, ramène le talon vers la fesse, genoux joints, bassin légèrement engagé vers l'avant",
+        "tips": "Pousse légèrement le bassin vers l'avant en fin d'étirement pour inclure le fléchisseur de hanche, pas seulement le quadriceps — bon complément après le squat ou le RDL."
+      },
+      {
+        "name": "Papillon assis",
+        "info": "40s",
+        "position": "Assise, plantes de pieds jointes devant toi, genoux ouverts sur les côtés",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Laisse les genoux tomber doucement vers le sol, dos droit ou légèrement penché en avant",
+        "tips": "Ne tire pas sur les genoux avec les mains ou les coudes pour forcer l'amplitude — laisse le poids des jambes faire le travail, plus sûr et tout aussi efficace à terme."
+      },
+      {
+        "name": "Torsion vertébrale allongée",
+        "info": "30s/côté",
+        "position": "Allongée sur le dos, bras en croix",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Ramène les genoux fléchis vers un côté en gardant les épaules au sol, tête qui peut tourner à l'opposé",
+        "tips": "Les épaules qui restent au sol créent la vraie torsion de la colonne — si les deux épaules décollent, tu as juste fait rouler le corps sans étirer la colonne."
+      },
+      {
+        "name": "Étirement mollets",
+        "info": "30s/côté",
+        "position": "Fente, talon arrière au sol",
+        "materiel": "Aucun (mur optionnel pour l'appui)",
+        "exec": "Penche le buste vers l'avant en gardant le talon arrière plaqué au sol",
+        "tips": "Même principe que l'étirement mollet en fente contre mur du bloc hanches — si déjà fait dans cette séance, varie avec le genou légèrement fléchi pour cibler le soléaire cette fois."
+      },
+      {
+        "name": "Étirement croisé d'épaule",
+        "info": "20s/côté",
+        "position": "Debout ou assise",
+        "materiel": "Aucun",
+        "exec": "Un bras tendu devant la poitrine, l'autre bras qui presse doucement le coude vers le corps",
+        "tips": "Étirement simple mais souvent négligé après les séances de tirage — la face postérieure de l'épaule en a autant besoin que les pecs après une séance de push."
+      },
+      {
+        "name": "Scan corporel",
+        "info": "2-3 min",
+        "position": "Allongée sur le dos, bras et jambes relâchés",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Contracte fort chaque groupe musculaire quelques secondes puis relâche complètement, des pieds à la tête",
+        "tips": "La contraction volontaire avant le relâchement (technique de Jacobson) aide le corps à sentir la différence entre tension et détente — souvent plus efficace que d'essayer de se détendre directement."
+      },
+      {
+        "name": "Savasana",
+        "info": "3-5 min",
+        "position": "Allongée sur le dos, bras légèrement écartés du corps, paumes vers le ciel, jambes relâchées",
+        "materiel": "Aucun (tapis conseillé)",
+        "exec": "Immobilité complète, respiration naturelle, sans chercher à la contrôler",
+        "tips": "Posture la plus simple en apparence et souvent la plus difficile à vraiment lâcher — si les pensées reviennent, ramène l'attention sur le poids du corps contre le sol, sans jugement."
+      },
+      {
+        "name": "Respiration 4-7-8",
+        "info": "4-6 cycles",
+        "position": "Assise ou allongée, dos droit",
+        "materiel": "Aucun",
+        "exec": "4s inspire par le nez, 7s retiens, 8s expire lentement par la bouche",
+        "tips": "Le temps d'expiration deux fois plus long que l'inspiration active la détente — si le décompte est difficile, garde le ratio (ex : 2-3.5-4) plutôt que les chiffres exacts."
+      }
+    ]
+  }
+];
+
+/* ================= STORAGE ================= */
+const STORE_KEY = 'muscuTrackerData_v5';
+function loadData(){
+  try{ const raw = localStorage.getItem(STORE_KEY); if(raw) return JSON.parse(raw); }
+  catch(e){ console.warn('Lecture localStorage impossible', e); }
+  return { currentWeek:1, logs:{}, optionalByWeek:{}, timers:{} };
+}
+let DATA = loadData();
+function saveData(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); }
+  catch(e){ console.warn('Écriture localStorage impossible', e); }
+}
+function ensureLog(exId, week){
+  if(!DATA.logs[exId]) DATA.logs[exId]={};
+  if(!DATA.logs[exId][week]) DATA.logs[exId][week]={series:[], note:''};
+  return DATA.logs[exId][week];
+}
+function ensureRightLog(exId, week){
+  const rid = exId+'__R';
+  if(!DATA.logs[rid]) DATA.logs[rid]={};
+  if(!DATA.logs[rid][week]) DATA.logs[rid][week]={series:[], note:''};
+  return DATA.logs[rid][week];
+}
+function ensureSeries(log, count, isPushup, prevWeekLog){
+  while(log.series.length < count){
+    const idx = log.series.length;
+    if(isPushup){
+      log.series.push({checked:false, classique:'', genoux:'', note:''});
+    } else {
+      let carryWeight = 0;
+      if(prevWeekLog && prevWeekLog.series[idx] && prevWeekLog.series[idx].weight){
+        carryWeight = prevWeekLog.series[idx].weight;
+      }
+      log.series.push({checked:false, weight:carryWeight, reps:'', note:''});
+    }
+  }
+  log.series.length = count;
+}
+function autoGrow(el){ el.style.height='auto'; el.style.height = el.scrollHeight+'px'; }
+function syncCarry(log, prevLog, count){
+  if(!prevLog) return false;
+  let changed=false;
+  for(let i=0;i<count;i++){
+    const s=log.series[i], p=prevLog.series[i];
+    if(s && p && !s.weight && p.weight){ s.weight = p.weight; changed=true; }
+  }
+  return changed;
+}
+function peekLog(exId, week){ return DATA.logs[exId] && DATA.logs[exId][week]; }
+function peekRightLog(exId, week){ return DATA.logs[exId+'__R'] && DATA.logs[exId+'__R'][week]; }
+
+/* ================= NAV / FRISE ================= */
+let currentView = 's1';
+const NAV_ITEMS = [
+  {key:'s1', num:'S1', sub:'Bas du corps'},
+  {key:'s2', num:'S2', sub:'Haut du corps'},
+  {key:'s3', num:'S3', sub:'Bas du corps'},
+  {key:'s4', num:'S4', sub:'Haut du corps'},
+  {key:'optional', num:'+', sub:'Mobilité'}
+];
+function renderNav(){
+  const nav = document.getElementById('navlist');
+  nav.innerHTML='';
+  NAV_ITEMS.forEach(item=>{
+    const b = document.createElement('button');
+    b.className = item.key===currentView ? 'active':'';
+    b.innerHTML = `<span class="num">${item.num}</span><span class="sub">${item.sub}</span>`;
+    b.onclick = ()=>{ currentView=item.key; render(); };
+    nav.appendChild(b);
+  });
+}
+function renderFrise(){
+  const track = document.getElementById('friseTrack');
+  track.innerHTML='';
+  for(let w=1; w<=8; w++){
+    const el = document.createElement('div');
+    el.className = 'friseWeek' + (w===DATA.currentWeek?' active':'') + (w===8?' deload':'');
+    el.innerHTML = `${w}` + (w===8?`<span class="dtag">Deload</span>`:'');
+    el.onclick = ()=>{ DATA.currentWeek=w; saveData(); render(); };
+    track.appendChild(el);
+    if(w<8){ const line=document.createElement('div'); line.className='friseLine'; track.appendChild(line); }
+  }
+}
+
+/* ================= TIMER ================= */
+let timerInterval=null;
+/* ---- Générique : maths du chrono (start/pause/reprise/stop/reset) ---- */
+function timerElapsedMs(t){
+  if(t.runStart) return t.accumulated + (Date.now()-t.runStart);
+  return t.accumulated;
+}
+function timerStart(t){ t.accumulated=0; t.runStart=Date.now(); t.end=null; }
+function timerPause(t){ if(t.runStart){ t.accumulated += Date.now()-t.runStart; t.runStart=null; } }
+function timerResume(t){ if(!t.runStart && !t.end){ t.runStart = Date.now(); } }
+function timerStop(t){ if(t.runStart){ t.accumulated += Date.now()-t.runStart; t.runStart=null; } t.end=Date.now(); }
+function timerReset(t){ t.accumulated=0; t.runStart=null; t.end=null; }
+function timerStatus(t){
+  if(t.end) return 'ended';
+  if(t.runStart) return 'running';
+  if(t.accumulated>0) return 'paused';
+  return 'idle';
+}
+
+function fmtDoneDate(ts){
+  return new Date(ts).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
+}
+function fmtTime(sec){ const m=Math.floor(sec/60).toString().padStart(2,'0'); const s=Math.floor(sec%60).toString().padStart(2,'0'); return m+':'+s; }
+
+function getTimerState(sessionKey){
+  const k = sessionKey+'_w'+DATA.currentWeek;
+  if(!DATA.timers[k]) DATA.timers[k]={accumulated:0, runStart:null, end:null};
+  return DATA.timers[k];
+}
+function stopTimer(sessionKey){ const t=getTimerState(sessionKey); if(timerStatus(t)!=='ended'){ timerStop(t); saveData(); } }
+
+function renderTimerDisplay(sessionKey){
+  const t = getTimerState(sessionKey);
+  const disp = document.getElementById('timerDisp');
+  const startBtn = document.getElementById('timerBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const dateEl = document.getElementById('doneDate');
+  if(!disp) return;
+  if(timerInterval){ clearInterval(timerInterval); timerInterval=null; }
+  const status = timerStatus(t);
+  disp.textContent = fmtTime(timerElapsedMs(t)/1000);
+  startBtn.style.display = status==='idle' ? 'inline-block' : 'none';
+  pauseBtn.style.display = (status==='running'||status==='paused') ? 'inline-block' : 'none';
+  dateEl.style.display = status==='ended' ? 'inline-block' : 'none';
+  if(status==='running'){
+    pauseBtn.textContent = '⏸ Pause';
+    timerInterval = setInterval(()=>{ const d=document.getElementById('timerDisp'); if(d) d.textContent=fmtTime(timerElapsedMs(t)/1000); },1000);
+  } else if(status==='paused'){
+    pauseBtn.textContent = '▶ Reprendre';
+  } else if(status==='ended'){
+    dateEl.textContent = 'Séance terminée le '+fmtDoneDate(t.end);
+  }
+}
+function checkAutoStopTimer(sessionKey, sessionDef){
+  const lastEx = sessionDef.exercises[sessionDef.exercises.length-1];
+  const week = DATA.currentWeek;
+  const count = getSeriesCount(lastEx, week);
+  const leftLog = ensureLog(lastEx.id, week);
+  ensureSeries(leftLog, count, lastEx.isPushup);
+  let done = leftLog.series[leftLog.series.length-1].checked;
+  if(lastEx.unilateral){
+    const rightLog = ensureRightLog(lastEx.id, week);
+    ensureSeries(rightLog, count, lastEx.isPushup);
+    done = done && rightLog.series[rightLog.series.length-1].checked;
+  }
+  if(done){ stopTimer(sessionKey); renderTimerDisplay(sessionKey); }
+}
+
+/* ================= HISTORY CHIPS ================= */
+function historyChips(exId, idx, week, isPushup, side){
+  if(week<=1) return '';
+  const w = week-1;
+  const store = side==='right' ? DATA.logs[exId+'__R'] : DATA.logs[exId];
+  const src = store && store[w];
+  if(src && src.series[idx] && src.series[idx].checked){
+    const s = src.series[idx];
+    return isPushup
+      ? `<span class="histChip">S${w} ${s.classique||0}c+${s.genoux||0}g</span>`
+      : `<span class="histChip">S${w} ${s.weight||0}kg×${s.reps||'-'}</span>`;
+  }
+  return '';
+}
+
+/* ================= RENDER: STRENGTH SESSION ================= */
+function renderSession(key){
+  const def = SESSIONS[key];
+  const week = DATA.currentWeek;
+  const content = document.getElementById('content');
+  let html = `
+    <div class="page-head">
+      <div class="page-title">${def.label} <span class="accent">— ${def.sub}</span></div>
+      <div class="timer-box">
+        <div class="timer-display" id="timerDisp">00:00</div>
+        <button class="btn btn-primary" id="timerBtn">Démarrer la séance</button>
+        <button class="smallTimerBtn" id="pauseBtn" style="display:none;">⏸ Pause</button>
+        <span class="doneDate" id="doneDate" style="display:none;"></span>
+        <button class="smallTimerBtn" id="resetTimerBtn" title="Réinitialiser le chrono">↺ Réinitialiser le timer</button>
+      </div>
+    </div>
+    <div class="warmup" id="warmupBox">
+      <div class="warmup-head" id="warmupHead">
+        <div class="t"><span class="tag">Échauffement</span><span class="ttl">~5 min</span></div>
+        <span class="chev">▾</span>
+      </div>
+      <div class="warmup-body"><div class="warmup-list">
+        ${WARMUPS[key].map(w=>`<div class="warmup-item"><span class="dot">•</span><span>${w}</span></div>`).join('')}
+      </div></div>
+    </div>
+    <div class="exlist">`;
+  def.exercises.forEach(ex=>{
+    const rir = getRir(ex, week);
+    const count = getSeriesCount(ex, week);
+    html += renderExerciseCard(ex, count, rir, week);
+  });
+  html += `</div>
+    `;
+  content.innerHTML = html;
+
+  document.getElementById('warmupHead').onclick = ()=> document.getElementById('warmupBox').classList.toggle('open');
+  def.exercises.forEach(ex=> wireExerciseCard(ex, key, def));
+  renderTimerDisplay(key);
+  document.getElementById('timerBtn').onclick = ()=>{
+    const t = getTimerState(key);
+    timerStart(t); saveData(); renderTimerDisplay(key);
+  };
+  document.getElementById('pauseBtn').onclick = ()=>{
+    const t = getTimerState(key);
+    if(timerStatus(t)==='running') timerPause(t); else timerResume(t);
+    saveData(); renderTimerDisplay(key);
+  };
+  document.getElementById('resetTimerBtn').onclick = ()=>{
+    const t = getTimerState(key);
+    timerReset(t);
+    saveData();
+    renderTimerDisplay(key);
+  };
+  
+}
+
+function renderExerciseCard(ex, count, rir, week){
+  const uniTag = ex.unilateral ? `<span class="uni-tag">Unilatéral</span>` : '';
+  const setsLabel = ex.unilateral ? `${count} séries / côté` : `${count} séries`;
+  return `
+    <div class="exCard" id="card-${ex.id}">
+      <div class="exHead">
+        <div class="exHead-left">
+          <div class="exName">${ex.name} ${uniTag}</div>
+          <div class="meta-line"><span><b>Matériel</b> · ${ex.materiel}</span><span><b>RIR</b> · ${rir}</span></div>
+        </div>
+        <div class="setsrepbadge">${setsLabel} · ${ex.reps} reps</div>
+      </div>
+      <div class="toggleRow">
+        <button class="toggleBtn" id="tbtn-tempo-${ex.id}">Tempo <span class="chev">▾</span></button>
+        <button class="toggleBtn" id="tbtn-conseils-${ex.id}">Conseils &amp; exécution <span class="chev">▾</span></button>
+      </div>
+      <div class="panelBox" id="panel-tempo-${ex.id}"><div class="tempoModern-wrap">${tempoModern(ex.tempo)}</div></div>
+      <div class="panelBox" id="panel-conseils-${ex.id}">
+        <div class="execBlock"><b>Exécution</b> — ${ex.exec}</div>
+        <div class="tipsBlock"><span class="lbl">Conseil du coach</span>${ex.tips}</div>
+      </div>
+      <div class="seriesArea" id="series-${ex.id}"></div>
+      <div class="exFoot">
+        <div class="exNoteRow"><span>Note</span><textarea rows="1" id="note-${ex.id}" placeholder="Ressenti, ajustement…"></textarea></div>
+      </div>
+    </div>`;
+}
+
+function oneRowBilateral(ex, i, log, week){
+  const s = log.series[i];
+  if(ex.isPushup){
+    const h = historyChips(ex.id,i,week,true);
+    return `
+      ${h?`<div class="histLine">${h}</div>`:''}
+      <div class="serieRow" data-idx="${i}">
+        <div class="serieNum">${i+1}</div>
+        <div class="pushBlock"><span class="plbl">Classique</span><input data-role="classique" data-idx="${i}" type="number" min="0" value="${s.classique}"></div>
+        <div class="pushBlock"><span class="plbl">Genoux</span><input data-role="genoux" data-idx="${i}" type="number" min="0" value="${s.genoux}"></div>
+        <div class="noteDiscrete"><textarea rows="1" data-role="note" data-idx="${i}" placeholder="note">${s.note}</textarea></div>
+        <div class="chkGroup"><div class="chk ${s.checked?'done':''}" data-role="chk" data-idx="${i}">${s.checked?'✓':''}</div></div>
+      </div>`;
+  }
+  const h = historyChips(ex.id,i,week,false);
+  return `
+    ${h?`<div class="histLine">${h}</div>`:''}
+    <div class="serieRow" data-idx="${i}">
+      <div class="serieNum">${i+1}</div>
+      <div class="dataBlock">
+        <button class="stepBtn" data-role="minus" data-idx="${i}">−</button>
+        <input class="weightVal" data-role="weight" data-idx="${i}" type="number" step="1.25" value="${s.weight}"><span class="unit">kg</span>
+        <button class="stepBtn" data-role="plus" data-idx="${i}">+</button>
+        <span class="sep"></span>
+        <input class="repsVal" data-role="reps" data-idx="${i}" type="number" min="0" value="${s.reps}"><span class="repsUnit">reps</span>
+      </div>
+      <div class="noteDiscrete"><textarea rows="1" data-role="note" data-idx="${i}" placeholder="note">${s.note}</textarea></div>
+      <div class="chkGroup"><div class="chk ${s.checked?'done':''}" data-role="chk" data-idx="${i}">${s.checked?'✓':''}</div></div>
+    </div>`;
+}
+
+function oneRowUnilateral(ex, i, leftLog, rightLog, week){
+  const sl = leftLog.series[i], sr = rightLog.series[i];
+  const hL = historyChips(ex.id,i,week,false,'left');
+  const hR = historyChips(ex.id,i,week,false,'right');
+  const histLine = (hL || hR) ? `<div class="histLine">${hL}${(hL&&hR)?'<span style="width:10px;"></span>':''}${hR}</div>` : '';
+  return `
+    ${histLine}
+    <div class="serieRow" data-idx="${i}">
+      <div class="serieNum">${i+1}</div>
+      <span class="sideLbl">G</span>
+      <div class="dataBlock">
+        <button class="stepBtn" data-role="minus" data-idx="${i}" data-side="left">−</button>
+        <input class="weightVal" data-role="weight" data-idx="${i}" data-side="left" type="number" step="1.25" value="${sl.weight}"><span class="unit">kg</span>
+        <button class="stepBtn" data-role="plus" data-idx="${i}" data-side="left">+</button>
+        <span class="sep"></span>
+        <input class="repsVal" data-role="reps" data-idx="${i}" data-side="left" type="number" min="0" value="${sl.reps}"><span class="repsUnit">reps</span>
+      </div>
+      <div class="noteDiscrete"><textarea rows="1" data-role="note" data-idx="${i}" data-side="left" placeholder="note">${sl.note}</textarea></div>
+      <span class="sideLbl">D</span>
+      <div class="dataBlock">
+        <button class="stepBtn" data-role="minus" data-idx="${i}" data-side="right">−</button>
+        <input class="weightVal" data-role="weight" data-idx="${i}" data-side="right" type="number" step="1.25" value="${sr.weight}"><span class="unit">kg</span>
+        <button class="stepBtn" data-role="plus" data-idx="${i}" data-side="right">+</button>
+        <span class="sep"></span>
+        <input class="repsVal" data-role="reps" data-idx="${i}" data-side="right" type="number" min="0" value="${sr.reps}"><span class="repsUnit">reps</span>
+      </div>
+      <div class="noteDiscrete"><textarea rows="1" data-role="note" data-idx="${i}" data-side="right" placeholder="note">${sr.note}</textarea></div>
+      <div class="chkGroup">
+        <div class="chk ${sl.checked?'done':''}" data-role="chk" data-idx="${i}" data-side="left">${sl.checked?'✓':''}</div>
+        <div class="chk ${sr.checked?'done':''}" data-role="chk" data-idx="${i}" data-side="right">${sr.checked?'✓':''}</div>
+      </div>
+    </div>`;
+}
+
+function wireExerciseCard(ex, sessionKey, sessionDef){
+  const week = DATA.currentWeek;
+  const count = getSeriesCount(ex, week);
+  const leftLog = ensureLog(ex.id, week);
+  const prevLeft = week>1 ? peekLog(ex.id, week-1) : null;
+  ensureSeries(leftLog, count, ex.isPushup, prevLeft);
+  if(!ex.isPushup && syncCarry(leftLog, prevLeft, count)) saveData();
+  let rightLog = null;
+  if(ex.unilateral){
+    rightLog = ensureRightLog(ex.id, week);
+    const prevRight = week>1 ? peekRightLog(ex.id, week-1) : null;
+    ensureSeries(rightLog, count, ex.isPushup, prevRight);
+    if(!ex.isPushup && syncCarry(rightLog, prevRight, count)) saveData();
+  }
+
+  const seriesEl = document.getElementById('series-'+ex.id);
+  let rowsHtml = '';
+  for(let i=0;i<count;i++){
+    rowsHtml += ex.unilateral ? oneRowUnilateral(ex,i,leftLog,rightLog,week) : oneRowBilateral(ex,i,leftLog,week);
+  }
+  seriesEl.innerHTML = rowsHtml;
+
+  function sideOf(el){ return el.dataset.side || 'left'; }
+  function logFor(el){ return (ex.unilateral && sideOf(el)==='right') ? rightLog : leftLog; }
+
+  seriesEl.querySelectorAll('[data-role="chk"]').forEach(el=>{
+    el.onclick = ()=>{
+      const i = +el.dataset.idx; const log = logFor(el);
+      log.series[i].checked = !log.series[i].checked;
+      el.classList.toggle('done', log.series[i].checked);
+      el.textContent = log.series[i].checked ? '✓' : '';
+      saveData();
+      checkAutoStopTimer(sessionKey, sessionDef);
+    };
+  });
+  seriesEl.querySelectorAll('[data-role="weight"]').forEach(el=>{
+    el.onchange = ()=>{ const i=+el.dataset.idx; const log=logFor(el); log.series[i].weight=parseFloat(el.value)||0; saveData(); };
+  });
+  seriesEl.querySelectorAll('[data-role="minus"],[data-role="plus"]').forEach(el=>{
+    el.onclick = ()=>{
+      const i=+el.dataset.idx; const log=logFor(el);
+      const delta = el.dataset.role==='minus' ? -1.25 : 1.25;
+      log.series[i].weight = Math.max(0, Math.round(((log.series[i].weight||0)+delta)*100)/100);
+      const row = el.closest('.dataBlock');
+      const input = row.querySelector('[data-role="weight"]');
+      if(input) input.value = log.series[i].weight;
+      saveData();
+    };
+  });
+  seriesEl.querySelectorAll('[data-role="reps"]').forEach(el=>{
+    el.onchange = ()=>{ const i=+el.dataset.idx; const log=logFor(el); log.series[i].reps=el.value; saveData(); };
+  });
+  seriesEl.querySelectorAll('[data-role="classique"]').forEach(el=>{
+    el.onchange = ()=>{ const i=+el.dataset.idx; leftLog.series[i].classique=el.value; saveData(); };
+  });
+  seriesEl.querySelectorAll('[data-role="genoux"]').forEach(el=>{
+    el.onchange = ()=>{ const i=+el.dataset.idx; leftLog.series[i].genoux=el.value; saveData(); };
+  });
+  seriesEl.querySelectorAll('[data-role="note"]').forEach(el=>{
+    autoGrow(el); el.oninput = ()=>autoGrow(el);
+    el.onchange = ()=>{ const i=+el.dataset.idx; const log=logFor(el); log.series[i].note=el.value; saveData(); };
+  });
+
+  const noteEl = document.getElementById('note-'+ex.id);
+  noteEl.value = leftLog.note || ''; autoGrow(noteEl); noteEl.oninput = ()=>autoGrow(noteEl);
+  noteEl.onchange = ()=>{ leftLog.note = noteEl.value; saveData(); };
+
+  const tbtnTempo = document.getElementById('tbtn-tempo-'+ex.id);
+  const tbtnConseils = document.getElementById('tbtn-conseils-'+ex.id);
+  const panelTempo = document.getElementById('panel-tempo-'+ex.id);
+  const panelConseils = document.getElementById('panel-conseils-'+ex.id);
+  tbtnTempo.onclick = ()=>{
+    const willOpen = !panelTempo.classList.contains('open');
+    panelConseils.classList.remove('open'); tbtnConseils.classList.remove('open');
+    panelTempo.classList.toggle('open', willOpen); tbtnTempo.classList.toggle('open', willOpen);
+  };
+  tbtnConseils.onclick = ()=>{
+    const willOpen = !panelConseils.classList.contains('open');
+    panelTempo.classList.remove('open'); tbtnTempo.classList.remove('open');
+    panelConseils.classList.toggle('open', willOpen); tbtnConseils.classList.toggle('open', willOpen);
+  };
+}
+
+/* ================= RENDER: OPTIONAL SESSION ================= */
+function ensureOptionalWeek(week){
+  if(!DATA.optionalByWeek[week]) DATA.optionalByWeek[week] = {accumulated:0, runStart:null, end:null, bubbles:{}};
+  return DATA.optionalByWeek[week];
+}
+
+function renderOptional(){
+  const content = document.getElementById('content');
+  const week = DATA.currentWeek;
+  const session = ensureOptionalWeek(week);
+  let html = `
+    <div class="page-head">
+      <div class="page-title">Séance <span class="accent">optionnelle</span></div>
+      <div class="timer-box">
+        <div class="timer-display" id="timerDisp">00:00</div>
+        <button class="btn btn-primary" id="timerBtn">Démarrer la séance</button>
+        <button class="smallTimerBtn" id="pauseBtn" style="display:none;">⏸ Pause</button>
+        <button class="btn btn-ghost" id="stopBtn" style="display:none;">Terminer la séance</button>
+        <span class="doneDate" id="doneDate" style="display:none;"></span>
+        <button class="smallTimerBtn" id="resetTimerBtn" title="Réinitialiser le chrono">↺ Réinitialiser le timer</button>
+      </div>
+    </div>`;
+  OPTIONAL_BLOCKS.forEach(block=>{
+    html += `<div class="blockSection">
+      <div class="blockTitle">${block.title} <span class="blockDur">· ${block.dur}</span></div>
+      <div class="bubbleGrid">${block.items.map((it,idx)=>renderBubble(block.key, idx, it, session)).join('')}</div>
+    </div>`;
+  });
+  html += ``;
+  content.innerHTML = html;
+
+  OPTIONAL_BLOCKS.forEach(block=> block.items.forEach((it,idx)=> wireBubble(block.key, idx, week)));
+  
+
+  const disp = document.getElementById('timerDisp');
+  const startBtn = document.getElementById('timerBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const dateEl = document.getElementById('doneDate');
+  function refreshOptTimer(){
+    const t = DATA.optionalByWeek[week];
+    if(timerInterval){ clearInterval(timerInterval); timerInterval=null; }
+    const status = timerStatus(t);
+    disp.textContent = fmtTime(timerElapsedMs(t)/1000);
+    startBtn.style.display = status==='idle' ? 'inline-block' : 'none';
+    pauseBtn.style.display = (status==='running'||status==='paused') ? 'inline-block' : 'none';
+    stopBtn.style.display = (status==='running'||status==='paused') ? 'inline-block' : 'none';
+    dateEl.style.display = status==='ended' ? 'inline-block' : 'none';
+    if(status==='running'){
+      pauseBtn.textContent = '⏸ Pause';
+      timerInterval = setInterval(()=>{ disp.textContent = fmtTime(timerElapsedMs(t)/1000); },1000);
+    } else if(status==='paused'){
+      pauseBtn.textContent = '▶ Reprendre';
+    } else if(status==='ended'){
+      dateEl.textContent = 'Séance terminée le '+fmtDoneDate(t.end);
+    }
+  }
+  refreshOptTimer();
+  startBtn.onclick = ()=>{ const t=DATA.optionalByWeek[week]; timerStart(t); saveData(); refreshOptTimer(); };
+  pauseBtn.onclick = ()=>{
+    const t=DATA.optionalByWeek[week];
+    if(timerStatus(t)==='running') timerPause(t); else timerResume(t);
+    saveData(); refreshOptTimer();
+  };
+  stopBtn.onclick = ()=>{ const t=DATA.optionalByWeek[week]; timerStop(t); saveData(); refreshOptTimer(); };
+  document.getElementById('resetTimerBtn').onclick = ()=>{
+    const t=DATA.optionalByWeek[week]; timerReset(t); saveData(); refreshOptTimer();
+  };
+}
+function optId(blockKey, idx){ return blockKey+'-'+idx; }
+function renderBubble(blockKey, idx, it, session){
+  const id = optId(blockKey, idx);
+  const state = session.bubbles[id] || {done:false, note:''};
+  return `
+    <div class="bubble ${state.done?'done':''}" id="bub-${id}">
+      <div class="bname">${it.name}</div>
+      <div class="bsub">${it.info}</div>
+      <button class="bubble-arrow" id="arrow-${id}" aria-label="Détails"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+      <div class="bubbleDetail" id="det-${id}">
+        <div class="row"><b>Position</b> — ${it.position}</div>
+        <div class="row"><b>Matériel</b> — ${it.materiel}</div>
+        <div class="row"><b>Exécution</b> — ${it.exec}</div>
+        <div class="tipsBlock" style="margin-bottom:8px;"><span class="lbl">Tip</span>${it.tips}</div>
+        <input type="text" id="noteopt-${id}" placeholder="Note (ex : temps réel tenu)" value="${state.note||''}">
+      </div>
+    </div>`;
+}
+function wireBubble(blockKey, idx, week){
+  const id = optId(blockKey, idx);
+  const bub = document.getElementById('bub-'+id);
+  const arrow = document.getElementById('arrow-'+id);
+  const det = document.getElementById('det-'+id);
+  const noteEl = document.getElementById('noteopt-'+id);
+  function session(){ return DATA.optionalByWeek[week]; }
+  bub.onclick = ()=>{
+    const s = session();
+    if(!s.bubbles[id]) s.bubbles[id]={done:false, note:''};
+    s.bubbles[id].done = !s.bubbles[id].done;
+    bub.classList.toggle('done', s.bubbles[id].done);
+    saveData();
+  };
+  arrow.onclick = (e)=>{ e.stopPropagation(); det.classList.toggle('show'); bub.classList.toggle('open', det.classList.contains('show')); };
+  noteEl.onclick = (e)=>e.stopPropagation();
+  noteEl.onchange = ()=>{
+    const s = session();
+    if(!s.bubbles[id]) s.bubbles[id]={done:false, note:''};
+    s.bubbles[id].note = noteEl.value;
+    saveData();
+  };
+}
+
+/* ================= EXPORT ================= */
+function wireDataMenu(){
+  const modal = document.getElementById('dataModal');
+  const file = document.getElementById('importFile');
+  document.getElementById('dataBtn').onclick = ()=>{ modal.style.display='flex'; };
+  document.getElementById('dataClose').onclick = ()=>{ modal.style.display='none'; };
+  modal.onclick = (e)=>{ if(e.target===modal) modal.style.display='none'; };
+  document.getElementById('mExport').onclick = exportData;
+  document.getElementById('mImport').onclick = ()=> file.click();
+  file.onchange = ()=>{
+    const f = file.files && file.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      let obj;
+      try{ obj = JSON.parse(reader.result); }
+      catch(e){ alert('Fichier invalide : JSON illisible.'); file.value=''; return; }
+      if(!obj || typeof obj!=='object' || !obj.logs || !obj.timers || !obj.optionalByWeek){
+        alert("Fichier non reconnu : ce n'est pas un export de ce tracker."); file.value=''; return;
+      }
+      if(!confirm('Remplacer TOUTES les données actuelles par celles du fichier importé ?')){ file.value=''; return; }
+      DATA = {
+        currentWeek: obj.currentWeek || 1,
+        logs: obj.logs || {},
+        optionalByWeek: obj.optionalByWeek || {},
+        timers: obj.timers || {}
+      };
+      saveData();
+      file.value='';
+      modal.style.display='none';
+      render();
+    };
+    reader.readAsText(f);
+  };
+}
+function exportData(){
+  const blob = new Blob([JSON.stringify(DATA, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `ancrage-donnees-${stamp}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================= ROOT RENDER ================= */
+function render(){
+  renderNav();
+  renderFrise();
+  if(currentView==='optional') renderOptional();
+  else renderSession(currentView);
+}
+wireDataMenu();
+render();
+</script>
+</body>
+</html>
